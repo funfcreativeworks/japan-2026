@@ -150,7 +150,7 @@ footer{max-width:980px;margin:60px auto 0;padding:28px 22px 50px;border-top:1px 
   <a href="https://commons.wikimedia.org/wiki/File:Inari_fox_statue,_Fushimi_Inari,_Kyoto,_20240818_1452_4563.jpg">кицунэ</a>,
   <a href="https://commons.wikimedia.org/wiki/File:Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine,_Kyoto,_Japan.jpg">тропа с фонарём</a>,
   <a href="https://commons.wikimedia.org/wiki/File:Kyoto_FushimiInari01.jpg">ворота Ромон</a>. Авторы и свободные лицензии — на страницах файлов.
-  Карта: Esri (Topo, Street, Imagery).<br>Стан и Альфия · Япония 2026
+  Карта: Google Maps (резерв — Esri).<br>Стан и Альфия · Япония 2026
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -171,10 +171,26 @@ const extras=[
 ];
 const route=[[34.9671,135.7726],[34.9672,135.7736],[34.9674,135.7748],[34.9678,135.7760],[34.9668,135.7772],[34.9650,135.7790],[34.9638,135.7812],[34.9645,135.7835],[34.9660,135.7852],[34.9672,135.7867],[34.9662,135.7880],[34.9645,135.7870],[34.9630,135.7845],[34.9638,135.7812]];
 const map=L.map("map",{scrollWheelZoom:false}).setView([34.9660,135.7790],15);
-const esri=(s)=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`,{maxZoom:19,attribution:"Tiles &copy; Esri"});
-const base={"Рельеф":esri("World_Topo_Map"),"Улицы":esri("World_Street_Map"),"Спутник":esri("World_Imagery")};
-base["Рельеф"].addTo(map);
-L.control.layers(base,null,{collapsed:false}).addTo(map);
+// Google Map Tiles API (same key/project as the main trip map; key restricted to funfcreativeworks.github.io)
+const GKEY="AIzaSyCqYvW9jb-3a3e6wGKkghD5WC4yPfwxFDg";
+const GCFG={roadmap:{mapType:"roadmap",language:"ru",region:"JP"},terrain:{mapType:"terrain",language:"ru",region:"JP",layerTypes:["layerRoadmap"]},satellite:{mapType:"satellite",language:"ru",region:"JP",layerTypes:["layerRoadmap"]}};
+const BLANK="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const gL={};for(const k in GCFG)gL[k]=L.tileLayer(BLANK,{maxZoom:20,maxNativeZoom:20,attribution:"Map data &copy;"+new Date().getFullYear()+" Google"});
+const esriTopo=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles &copy; Esri"});
+async function gSession(k){const ck="fi_gmt_"+k;
+ try{const c=JSON.parse(localStorage.getItem(ck)||"null");if(c&&Number(c.expiry)*1000>Date.now()+3600e3)return c.session}catch(e){}
+ const r=await fetch("https://tile.googleapis.com/v1/createSession?key="+GKEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(GCFG[k])});
+ if(!r.ok)throw new Error("createSession "+k+" "+r.status);const d=await r.json();
+ try{localStorage.setItem(ck,JSON.stringify({session:d.session,expiry:d.expiry}))}catch(e){}return d.session}
+const gInit={};
+function initG(k){if(gInit[k])return;gInit[k]=1;gSession(k).then(s=>gL[k].setUrl(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${s}&key=${GKEY}`)).catch(fallback)}
+function fallback(why){console.warn("[map] Google tiles unavailable → Esri:",why);for(const k in gL)if(map.hasLayer(gL[k]))map.removeLayer(gL[k]);if(!map.hasLayer(esriTopo))esriTopo.addTo(map)}
+let gErr=0;for(const k in gL)gL[k].on("tileerror",()=>{if(++gErr===8)fallback("tile errors")});
+gL.roadmap.addTo(map);initG("roadmap");
+L.control.layers({"Google карта":gL.roadmap,"Google рельеф":gL.terrain,"Google спутник":gL.satellite,"Esri рельеф":esriTopo},null,{collapsed:false}).addTo(map);
+map.on("baselayerchange",e=>{for(const k in gL)if(e.layer===gL[k])initG(k);logo.style.display=e.layer===esriTopo?"none":"block"});
+const logo=L.DomUtil.create("div");logo.innerHTML='<img src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5.png" alt="Google" style="height:18px;display:block">';
+L.Control.GLogo=L.Control.extend({onAdd:()=>logo});new L.Control.GLogo({position:"bottomleft"}).addTo(map);
 L.polyline(route,{color:"#d4391c",weight:5,opacity:.85,dashArray:"1,0"}).addTo(map);
 const icon=(txt,cls="")=>L.divIcon({className:"",html:`<div class="pin ${cls}">${txt}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
 const markers={};
