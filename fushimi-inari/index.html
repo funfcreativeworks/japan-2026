@@ -150,7 +150,7 @@ footer{max-width:980px;margin:60px auto 0;padding:28px 22px 50px;border-top:1px 
   <a href="https://commons.wikimedia.org/wiki/File:Inari_fox_statue,_Fushimi_Inari,_Kyoto,_20240818_1452_4563.jpg">кицунэ</a>,
   <a href="https://commons.wikimedia.org/wiki/File:Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine,_Kyoto,_Japan.jpg">тропа с фонарём</a>,
   <a href="https://commons.wikimedia.org/wiki/File:Kyoto_FushimiInari01.jpg">ворота Ромон</a>. Авторы и свободные лицензии — на страницах файлов.
-  Карта © OpenStreetMap contributors, © CARTO.<br>Стан и Альфия · Япония 2026
+  Карта: Esri (Topo, Street, Imagery).<br>Стан и Альфия · Япония 2026
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -171,7 +171,10 @@ const extras=[
 ];
 const route=[[34.9671,135.7726],[34.9672,135.7736],[34.9674,135.7748],[34.9678,135.7760],[34.9668,135.7772],[34.9650,135.7790],[34.9638,135.7812],[34.9645,135.7835],[34.9660,135.7852],[34.9672,135.7867],[34.9662,135.7880],[34.9645,135.7870],[34.9630,135.7845],[34.9638,135.7812]];
 const map=L.map("map",{scrollWheelZoom:false}).setView([34.9660,135.7790],15);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
+const esri=(s)=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`,{maxZoom:19,attribution:"Tiles &copy; Esri"});
+const base={"Рельеф":esri("World_Topo_Map"),"Улицы":esri("World_Street_Map"),"Спутник":esri("World_Imagery")};
+base["Рельеф"].addTo(map);
+L.control.layers(base,null,{collapsed:false}).addTo(map);
 L.polyline(route,{color:"#d4391c",weight:5,opacity:.85,dashArray:"1,0"}).addTo(map);
 const icon=(txt,cls="")=>L.divIcon({className:"",html:`<div class="pin ${cls}">${txt}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
 const markers={};
